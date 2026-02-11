@@ -8,16 +8,16 @@ import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import asyncio
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from src.models.database import async_engine
 
 
 async def migrate():
     """Add feedback columns to tenders table if they don't exist."""
     async with async_engine.begin() as conn:
-        # Check if columns exist
-        result = await conn.execute(text("PRAGMA table_info(tenders)"))
-        columns = [row[1] for row in result.all()]
+        # Use SQLAlchemy inspector for database-agnostic column detection
+        inspector = inspect(conn)
+        columns = [col['name'] for col in await inspector.get_columns('tenders')]
 
         if 'is_useful' not in columns:
             print("Adding feedback fields...")

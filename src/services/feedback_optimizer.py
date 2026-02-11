@@ -211,8 +211,8 @@ class FeedbackOptimizer:
             }
 
         # Separate by feedback type
-        useful_tenders = [t for t in tenders if t.feedback == 'useful']
-        junk_tenders = [t for t in tenders if t.feedback == 'junk']
+        useful_tenders = [t for t in tenders if t.is_useful is True]
+        junk_tenders = [t for t in tenders if t.is_useful is False]
 
         # Extract keywords from useful records
         useful_keywords = self.extract_keywords_from_tenders(useful_tenders)

@@ -64,7 +64,7 @@ async def fetch_feedback_from_dingtalk(since: datetime) -> List[Dict[str, Any]]:
 
         # Build request
         request = notable_models.GetRecordsRequest(
-            user_id=client.operator_id
+            operator_id=client.operator_id
         )
 
         # Call API to get all records

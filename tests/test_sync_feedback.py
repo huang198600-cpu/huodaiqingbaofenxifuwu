@@ -1,14 +1,18 @@
 """Tests for feedback sync script."""
 import pytest
 from datetime import datetime
-from sqlalchemy import select
+from sqlalchemy import select, delete
 from src.models.database import TenderTable, async_session_maker
 from scripts.sync_feedback import sync_feedback_to_db
+import uuid
 
 
 @pytest.mark.asyncio
 async def test_sync_feedback_updates_existing_tender():
     """Test that syncing feedback updates an existing tender record."""
+    # Use unique URL to avoid conflicts
+    unique_url = f"https://example.com/test-sync-{uuid.uuid4()}"
+
     # Create a test tender
     async with async_session_maker() as session:
         tender = TenderTable(
@@ -16,31 +20,35 @@ async def test_sync_feedback_updates_existing_tender():
             company_name="Test Company",
             industry="automotive",
             source_type="test",
-            source_url="https://example.com/test-sync-123",
+            source_url=unique_url,
             publish_date=datetime.now()
         )
         session.add(tender)
         await session.commit()
 
-    # Sync feedback
-    feedback_data = [{
-        "source_url": "https://example.com/test-sync-123",
-        "is_useful": True,
-        "feedback_reason": "Great opportunity",
-        "feedback_time": datetime.now()
-    }]
+        try:
+            # Sync feedback
+            feedback_data = [{
+                "source_url": unique_url,
+                "is_useful": True,
+                "feedback_reason": "Great opportunity",
+                "feedback_time": datetime.now()
+            }]
 
-    await sync_feedback_to_db(feedback_data)
+            await sync_feedback_to_db(feedback_data)
 
-    # Verify update
-    async with async_session_maker() as session:
-        stmt = select(TenderTable).where(TenderTable.source_url == "https://example.com/test-sync-123")
-        result = await session.execute(stmt)
-        updated = result.scalar_one()
+            # Verify update
+            stmt = select(TenderTable).where(TenderTable.source_url == unique_url)
+            result = await session.execute(stmt)
+            updated = result.scalar_one()
 
-        assert updated.is_useful is True
-        assert updated.feedback_reason == "Great opportunity"
-        assert updated.feedback_time is not None
+            assert updated.is_useful is True
+            assert updated.feedback_reason == "Great opportunity"
+            assert updated.feedback_time is not None
+        finally:
+            # Cleanup: Delete test data
+            await session.execute(delete(TenderTable).where(TenderTable.source_url == unique_url))
+            await session.commit()
 
 
 @pytest.mark.asyncio

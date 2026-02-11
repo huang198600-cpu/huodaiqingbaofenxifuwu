@@ -1,0 +1,73 @@
+from datetime import datetime
+from sqlalchemy import Column, Integer, String, DateTime, Boolean, Text, create_engine
+from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
+import os
+
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./tender_service.db")
+
+# 创建异步引擎
+async_engine = create_async_engine(
+    DATABASE_URL,
+    echo=False
+)
+
+# 创建异步会话工厂
+async_session_maker = sessionmaker(
+    async_engine,
+    class_=AsyncSession,
+    expire_on_commit=False
+)
+
+# 同步支持（用于向后兼容）
+sync_engine = create_engine(
+    DATABASE_URL.replace("+aiosqlite", ""),
+    echo=False
+)
+
+Base = declarative_base()
+
+class TenderTable(Base):
+    """招标信息数据库表"""
+    __tablename__ = "tenders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String(500), nullable=False, index=True)
+    company_name = Column(String(200), nullable=False, index=True)
+    industry = Column(String(50), nullable=False)
+    source_type = Column(String(50), nullable=False)
+    source_url = Column(String(1000), nullable=False, unique=True)
+    publish_date = Column(DateTime, nullable=False)
+    deadline = Column(DateTime, nullable=True)
+    description = Column(Text, nullable=True)
+    contact_info = Column(String(500), nullable=True)
+    is_processed = Column(Boolean, default=False, nullable=False)
+    created_at = Column(DateTime, default=datetime.now, nullable=False)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    # Feedback fields (NEW)
+    is_useful = Column(Boolean, nullable=True)  # True=useful, False=useless, None=no feedback
+    feedback_reason = Column(String(200), nullable=True)  # Optional feedback explanation
+    feedback_time = Column(DateTime, nullable=True)  # When feedback was given
+    feedback_source = Column(String(50), nullable=True, default="dingtalk")  # Where feedback came from
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "title": self.title,
+            "company_name": self.company_name,
+            "industry": self.industry,
+            "source_type": self.source_type,
+            "source_url": self.source_url,
+            "publish_date": self.publish_date.isoformat() if self.publish_date else None,
+            "deadline": self.deadline.isoformat() if self.deadline else None,
+            "description": self.description,
+            "contact_info": self.contact_info,
+            "is_processed": self.is_processed,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "is_useful": self.is_useful,
+            "feedback_reason": self.feedback_reason,
+            "feedback_time": self.feedback_time.isoformat() if self.feedback_time else None,
+            "feedback_source": self.feedback_source
+        }

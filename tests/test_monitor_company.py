@@ -27,3 +27,16 @@ async def test_create_monitor_company():
         assert found.trust_level == "high"
         assert found.is_active == True
         assert found.discovered_at is not None
+
+@pytest.mark.asyncio
+async def test_default_values():
+    """测试默认值"""
+    async with async_session_maker() as session:
+        company = MonitorCompany(name="默认测试公司")
+        session.add(company)
+        await session.commit()
+
+        assert company.is_active == True
+        assert company.trust_level == "medium"
+        assert company.last_tender_count == 0
+        assert company.discovery_source == "manual"

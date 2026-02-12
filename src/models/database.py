@@ -71,3 +71,22 @@ class TenderTable(Base):
             "feedback_time": self.feedback_time.isoformat() if self.feedback_time else None,
             "feedback_source": self.feedback_source
         }
+
+
+class MonitorCompany(Base):
+    """监控公司表 - 存储需要监控的企业信息"""
+    __tablename__ = "monitor_companies"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(200), nullable=False, unique=True, index=True)
+    website = Column(String(500), nullable=True)
+    industry = Column(String(50), nullable=True)
+    bid_page_url = Column(String(500), nullable=True)  # 招标页面URL
+    trust_level = Column(String(20), default="medium")  # high/medium/low
+    discovered_at = Column(DateTime, default=datetime.now)
+    discovery_source = Column(String(50), default="manual")  # search/manual/import
+    is_active = Column(Boolean, default=True)
+    last_checked = Column(DateTime, nullable=True)
+    last_tender_count = Column(Integer, default=0)
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)

@@ -46,11 +46,23 @@ class TenderTable(Base):
     created_at = Column(DateTime, default=datetime.now, nullable=False)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
 
-    # Feedback fields (NEW)
+    # Feedback fields
     is_useful = Column(Boolean, nullable=True)  # True=useful, False=useless, None=no feedback
     feedback_reason = Column(String(200), nullable=True)  # Optional feedback explanation
     feedback_time = Column(DateTime, nullable=True)  # When feedback was given
     feedback_source = Column(String(50), nullable=True, default="dingtalk")  # Where feedback came from
+
+    # AI分析字段（新增）
+    is_logistics_company = Column(Boolean, nullable=True, default=False)
+    ai_industry = Column(String(50), nullable=True)
+    ai_confidence = Column(Integer, nullable=True)
+    ai_relevance_score = Column(Integer, nullable=True)
+    quality_level = Column(String(1), nullable=True)  # A/B/C
+    ai_summary = Column(String(200), nullable=True)
+    analyzed_at = Column(DateTime, nullable=True)
+
+    # 原始内容
+    raw_content = Column(Text, nullable=True)
 
     def to_dict(self):
         return {
@@ -69,7 +81,15 @@ class TenderTable(Base):
             "is_useful": self.is_useful,
             "feedback_reason": self.feedback_reason,
             "feedback_time": self.feedback_time.isoformat() if self.feedback_time else None,
-            "feedback_source": self.feedback_source
+            "feedback_source": self.feedback_source,
+            # AI分析字段
+            "is_logistics_company": self.is_logistics_company,
+            "ai_industry": self.ai_industry,
+            "ai_confidence": self.ai_confidence,
+            "ai_relevance_score": self.ai_relevance_score,
+            "quality_level": self.quality_level,
+            "ai_summary": self.ai_summary,
+            "analyzed_at": self.analyzed_at.isoformat() if self.analyzed_at else None,
         }
 
 

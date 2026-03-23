@@ -1,0 +1,44 @@
+{
+  "search_terms": [
+    "Test",
+    "Tender",
+    "比亚迪",
+    "美的",
+    "能力",
+    "可视",
+    "订单",
+    "中心",
+    "集装箱",
+    "货物",
+    "跟踪",
+    "货代",
+    "物流",
+    "招标",
+    "海运",
+    "出口"
+  ],
+  "junk_keywords": [
+    "比亚迪",
+    "管理",
+    "货物",
+    "中国",
+    "上海市",
+    "集装箱",
+    "发展",
+    "2023",
+    "行业",
+    "要求",
+    "2024"
+  ],
+  "trusted_domains": [
+    "example.com",
+    "integration-test-0.com",
+    "integration-test-2.com",
+    "integration-test-4.com",
+    "integration-test-6.com",
+    "integration-test-8.com",
+    "clb.org.cn"
+  ],
+  "_last_optimized": "2026-02-13T09:38:46.647384",
+  "_optimized_from_feedback": true
+}

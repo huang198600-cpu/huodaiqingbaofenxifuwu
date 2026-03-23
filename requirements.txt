@@ -14,8 +14,8 @@ pytest-asyncio==0.21.1
 pytest-cov==4.1.0
 apscheduler==3.10.4
 alibabacloud-dingtalk==2.1.75
-alibabacloud-tea-openapi==0.3.9
-alibabacloud-tea-util==0.3.12
+alibabacloud-tea-openapi>=0.3.12,<1.0.0
+alibabacloud-tea-util>=0.3.13,<1.0.0
 requests==2.31.0
 beautifulsoup4==4.12.2
 lxml==4.9.3

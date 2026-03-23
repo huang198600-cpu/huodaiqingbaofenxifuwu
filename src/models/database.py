@@ -64,6 +64,13 @@ class TenderTable(Base):
     # 原始内容
     raw_content = Column(Text, nullable=True)
 
+    # 审批字段
+    approval_status = Column(String(20), nullable=True, default="pending")  # pending/approved/rejected/expired
+    approval_requested_at = Column(DateTime, nullable=True)
+    approval_reviewer = Column(String(100), nullable=True)
+    approval_reviewed_at = Column(DateTime, nullable=True)
+    approval_comment = Column(String(500), nullable=True)
+
     def to_dict(self):
         return {
             "id": self.id,
@@ -90,6 +97,12 @@ class TenderTable(Base):
             "quality_level": self.quality_level,
             "ai_summary": self.ai_summary,
             "analyzed_at": self.analyzed_at.isoformat() if self.analyzed_at else None,
+            # 审批字段
+            "approval_status": self.approval_status,
+            "approval_requested_at": self.approval_requested_at.isoformat() if self.approval_requested_at else None,
+            "approval_reviewer": self.approval_reviewer,
+            "approval_reviewed_at": self.approval_reviewed_at.isoformat() if self.approval_reviewed_at else None,
+            "approval_comment": self.approval_comment,
         }
 
 

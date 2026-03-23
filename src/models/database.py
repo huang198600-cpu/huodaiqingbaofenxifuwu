@@ -110,3 +110,64 @@ class MonitorCompany(Base):
     last_tender_count = Column(Integer, default=0)
     created_at = Column(DateTime, default=datetime.now)
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+
+class EnterpriseTable(Base):
+    """企业库表 - 存储需要监控的出口企业信息"""
+    __tablename__ = "enterprises"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # 基本信息
+    name = Column(String(200), nullable=False, unique=True, index=True)
+    industry = Column(String(50), nullable=True)
+    official_website = Column(String(500), nullable=True)
+    tender_page_url = Column(String(500), nullable=True)
+
+    # 分类信息
+    is_export_enterprise = Column(Boolean, default=True)
+    priority = Column(String(1), default="C")  # A/B/C
+
+    # 状态
+    status = Column(String(20), default="active")  # active/inactive/error
+
+    # 发现信息
+    discovery_source = Column(String(50), nullable=True)  # glm_generated/manual/import
+    discovered_at = Column(DateTime, default=datetime.now)
+
+    # 检查信息
+    last_checked_at = Column(DateTime, nullable=True)
+    last_tender_count = Column(Integer, default=0)
+    last_valid_count = Column(Integer, default=0)
+    last_error = Column(String(500), nullable=True)
+
+    # 统计信息
+    total_tenders_found = Column(Integer, default=0)
+    valid_tenders_found = Column(Integer, default=0)
+    consecutive_errors = Column(Integer, default=0)
+
+    # 时间戳
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "name": self.name,
+            "industry": self.industry,
+            "official_website": self.official_website,
+            "tender_page_url": self.tender_page_url,
+            "is_export_enterprise": self.is_export_enterprise,
+            "priority": self.priority,
+            "status": self.status,
+            "discovery_source": self.discovery_source,
+            "discovered_at": self.discovered_at.isoformat() if self.discovered_at else None,
+            "last_checked_at": self.last_checked_at.isoformat() if self.last_checked_at else None,
+            "last_tender_count": self.last_tender_count,
+            "last_valid_count": self.last_valid_count,
+            "total_tenders_found": self.total_tenders_found,
+            "valid_tenders_found": self.valid_tenders_found,
+            "consecutive_errors": self.consecutive_errors,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+            "updated_at": self.updated_at.isoformat() if self.updated_at else None,
+        }

@@ -95,6 +95,7 @@ def test_filter_all_competitors():
     assert len(filtered) == 0
 
 def test_filter_with_description():
+    """测试描述中包含物流关键词但公司是直客的情况"""
     filter_obj = KeywordFilter()
 
     tenders = [
@@ -110,5 +111,6 @@ def test_filter_with_description():
     ]
 
     filtered = filter_obj.filter_competitors(tenders)
-    # 描述中包含"供应链"关键词，应该被过滤
-    assert len(filtered) == 0
+    # 制造公司寻找供应链服务是直客招标，应该保留
+    assert len(filtered) == 1
+    assert "制造公司" in filtered[0].company_name

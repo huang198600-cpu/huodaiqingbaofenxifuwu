@@ -30,13 +30,13 @@ class TenderFilter:
 
     # ❌ 中间同行 - 必须过滤
     INTERMEDIARY_KEYWORDS = [
-        "货代公司", "货运代理公司", "freight forwarder",
+        "货代", "货运代理", "freight forwarder",
         "物流公司投标", "货运公司投标", "3PL",
         "船公司", "船东", "carrier",
         "无船承运人", "NVOCC",
-        "供应链公司", "供应链管理",
-        "仓储公司", "快递公司", "速运公司",
-        "报关公司", "清关公司",
+        "供应链公司", "供应链管理", "供应链",
+        "仓储公司", "仓储物流", "快递", "速运",
+        "报关公司", "清关公司", "报关行",
         # 船司相关
         "中远海运", "中国远洋海运", "cosco", "中远",
         "中海集运", "中海集装箱", "cscl", "中海",
@@ -155,24 +155,23 @@ class TenderFilter:
         """
         company = tender.company_name.lower()
         title = f"{tender.title} {tender.description or ''}".lower()
+        description = (tender.description or "").lower()
 
-        # 检查中间同行关键词
+        # 检查公司名称中的中间同行关键词
         for keyword in self.INTERMEDIARY_KEYWORDS:
             if keyword.lower() in company:
                 return True
 
-        # 检查是否为纯物流服务企业
-        if any(x in company for x in ["物流有限公司", "货代", "货运代理", "供应链"]):
-            return True
+        # 检查是否为纯物流服务企业（更宽松的匹配）
+        logistics_keywords = ["物流", "货代", "货运代理", "供应链", "仓储", "快递", "速运", "报关"]
+        for keyword in logistics_keywords:
+            if keyword in company:
+                return True
 
         # 检查是否为船司或集装箱业务
-        # 特殊处理：检查公司名称中是否包含船司或集装箱相关关键词
         if any(x in company for x in ["海运", "集装箱", "container", "船务", "航运"]):
-            # 排除制造业公司的海运部门（如"比亚迪海运"）
-            # 如果公司名称以制造业公司开头，则不算同行
             mfg_prefixes = ["比亚迪", "华为", "小米", "格力", "海尔", "美的", "联想", "tcl", "中兴"]
             if not any(prefix in company for prefix in mfg_prefixes):
-                # 进一步检查：如果包含"国际海运"、"集装箱"等，很可能是船司
                 if any(x in company for x in ["国际海运", "集装箱", "集装", "海运集", "航运公司", "船务"]):
                     return True
 
@@ -181,10 +180,8 @@ class TenderFilter:
             if keyword in title:
                 return True
 
-        # 检查描述中是否明确是船司或集装箱业务
-        description = (tender.description or "").lower()
-        if any(x in description for x in ["集装箱运输", "集装箱租赁", "集装箱服务", "船司", "航运服务"]):
-            # 如果标题或公司名不包含直客关键词，则认为是同行
+        # 检查描述中是否包含物流服务关键词
+        if any(x in description for x in ["供应链管理", "物流服务", "仓储服务", "货运服务"]):
             if not self._is_direct_customer(tender):
                 return True
 

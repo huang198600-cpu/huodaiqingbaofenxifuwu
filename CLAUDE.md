@@ -86,7 +86,18 @@ pytest tests/test_filters.py -v          # 单个测试文件
 pytest tests/test_ai_analyzer.py -v      # AI分析器测试
 pytest tests/test_quality_filter.py -v   # 质量过滤器测试
 pytest tests/test_analysis_pipeline.py -v # 分析流水线测试
+pytest tests/test_deduplication_enhanced.py -v  # 三层去重测试
 pytest --cov=src --cov-report=html       # 覆盖率报告
+```
+
+### 数据库迁移
+
+```bash
+# 执行去重哈希字段迁移
+python scripts/migrations/add_dedup_hashes.py          # 执行迁移
+python scripts/migrations/add_dedup_hashes.py --status  # 查看状态
+python scripts/migrations/add_dedup_hashes.py --dry-run # 预览模式
+python scripts/migrations/add_dedup_hashes.py --rollback  # 回滚
 ```
 
 ### 服务
@@ -112,6 +123,12 @@ python src/services/webhook_minimal.py   # Webhook 服务
 └──────────────────────────────────────────────────────────────────┘
                             ↓
 ┌──────────────────────────────────────────────────────────────────┐
+│  Layer 1: 内存去重 (DeduplicationProcessor)                       │
+│  • URL SHA256 签名去重                                            │
+│  • 标题 MD5 签名 + 相似度检测 (阈值 0.85)                         │
+└──────────────────────────────────────────────────────────────────┘
+                            ↓
+┌──────────────────────────────────────────────────────────────────┐
 │  AI分析层 (AIAnalyzer)                                            │
 │  • 同行识别 - 判断是否为货代/物流公司                             │
 │  • 行业分类 - 归类到具体行业（汽车、电子、化工等）                │
@@ -128,10 +145,15 @@ python src/services/webhook_minimal.py   # Webhook 服务
 └──────────────────────────────────────────────────────────────────┘
                             ↓
 ┌──────────────────────────────────────────────────────────────────┐
-│  存储层 (PostgreSQL)                                              │
-│  • TenderTable: 招标信息表                                        │
-│  • EnterpriseTable: 企业库表                                      │
-│  • MonitorCompany: 监控企业表                                     │
+│  Layer 2: 数据库去重 (TenderTable)                                │
+│  • source_url_hash (SHA256, unique)                               │
+│  • title_hash (MD5, index)                                        │
+└──────────────────────────────────────────────────────────────────┘
+                            ↓
+┌──────────────────────────────────────────────────────────────────┐
+│  Layer 3: 推送去重 (DingTalkRecordChecker)                        │
+│  • 缓存钉钉表格已存在记录 (TTL 30分钟)                            │
+│  • 推送前检查，防止重复推送                                       │
 └──────────────────────────────────────────────────────────────────┘
                             ↓
 ┌──────────────────────────────────────────────────────────────────┐
@@ -139,13 +161,6 @@ python src/services/webhook_minimal.py   # Webhook 服务
 │  • 钉钉群机器人 (Webhook) - A级招标实时推送                       │
 │  • 钉钉 AI 表格 (SDK) - 数据存储和展示                            │
 │  • 钉钉审批服务 - B级招标提交人工审核                             │
-└──────────────────────────────────────────────────────────────────┘
-                            ↓
-┌──────────────────────────────────────────────────────────────────┐
-│  日志与优化层                                                      │
-│  • 日志系统 (StructuredLogger) - 分层日志记录                     │
-│  • 日志分析 (LogAnalyzer) - 分析统计和趋势                        │
-│  • 优化建议 (OptimizationSuggester) - 自动生成优化建议            │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -155,11 +170,12 @@ python src/services/webhook_minimal.py   # Webhook 服务
 |-----|------|
 | `src/collectors/` | 数据采集器，继承 `BaseCollector` |
 | `src/processors/` | 数据处理：AI分析 (`analysis_pipeline.py`)、质量过滤 (`quality_filter.py`)、去重 (`deduplication.py`) |
-| `src/services/` | 业务服务：AI分析、钉钉、搜索、推送、反馈、日志分析、优化建议 |
+| `src/services/` | 业务服务：AI分析、钉钉、搜索、推送、反馈、日志分析、优化建议、记录检查器 |
 | `src/models/` | Pydantic 业务模型 (`tender.py`) + SQLAlchemy ORM (`database.py`) |
 | `src/api/` | FastAPI 路由 |
-| `src/utils/` | 工具类：结构化日志 (`logger.py`) |
+| `src/utils/` | 工具类：结构化日志 (`logger.py`)、URL规范化 (`url_normalizer.py`)、标题相似度 (`title_similarity.py`) |
 | `src/orchestrator.py` | 采集调度器，协调所有采集任务 |
+| `scripts/migrations/` | 数据库迁移脚本 |
 
 ---
 
@@ -342,6 +358,58 @@ await dispatcher.dispatch(tenders)
 | Tavily 问题 | API Key 有效性，配额限制 |
 | 反馈同步失败 | 钉钉表格字段名称（有用性、反馈说明） |
 | 403 错误 | 运行 `scripts/diagnose_403_complete.py` 诊断 |
+
+---
+
+## 三层防护去重架构
+
+### 架构概览
+
+```
+Layer 1: 内存去重 (DeduplicationProcessor)
+    ↓
+Layer 2: 数据库去重 (source_url_hash + title_hash)
+    ↓
+Layer 3: 推送去重 (DingTalkRecordChecker)
+```
+
+### Layer 1: 内存去重
+
+```python
+from src.processors.deduplication import DeduplicationProcessor
+
+processor = DeduplicationProcessor()
+unique_tenders = processor.deduplicate(tenders)
+stats = processor.get_stats_dict()  # {url_duplicates, title_duplicates, ...}
+```
+
+**工具类**:
+- `src/utils/url_normalizer.py` - URL 规范化 (SHA256 签名)
+- `src/utils/title_similarity.py` - 标题相似度检测 (MD5 签名, 阈值 0.85)
+
+### Layer 2: 数据库去重
+
+数据库表 `tenders` 包含哈希字段：
+- `source_url_hash` (SHA256, unique) - URL 哈希
+- `title_hash` (MD5, index) - 标题哈希
+
+```bash
+# 数据库迁移
+python scripts/migrations/add_dedup_hashes.py          # 执行迁移
+python scripts/migrations/add_dedup_hashes.py --status  # 查看状态
+python scripts/migrations/add_dedup_hashes.py --rollback  # 回滚
+```
+
+### Layer 3: 推送去重
+
+```python
+from src.services.dingtalk_record_checker import DingTalkRecordChecker
+
+checker = DingTalkRecordChecker(cache_ttl_seconds=1800)
+new_records = await checker.filter_new_records(records, url_key="source_url")
+```
+
+**注意**: Layer 3 使用 TTL 缓存机制，默认 30 分钟刷新一次钉钉表格记录。
 
 ---
 

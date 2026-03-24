@@ -38,6 +38,11 @@ class TenderTable(Base):
     industry = Column(String(50), nullable=False)
     source_type = Column(String(50), nullable=False)
     source_url = Column(String(1000), nullable=False, unique=True)
+
+    # 去重哈希字段
+    source_url_hash = Column(String(64), nullable=True, unique=True, index=True)  # SHA256
+    title_hash = Column(String(32), nullable=True, index=True)  # MD5
+
     publish_date = Column(DateTime, nullable=False)
     deadline = Column(DateTime, nullable=True)
     description = Column(Text, nullable=True)
@@ -79,6 +84,8 @@ class TenderTable(Base):
             "industry": self.industry,
             "source_type": self.source_type,
             "source_url": self.source_url,
+            "source_url_hash": self.source_url_hash,
+            "title_hash": self.title_hash,
             "publish_date": self.publish_date.isoformat() if self.publish_date else None,
             "deadline": self.deadline.isoformat() if self.deadline else None,
             "description": self.description,

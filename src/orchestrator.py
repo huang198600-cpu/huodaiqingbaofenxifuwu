@@ -17,6 +17,8 @@ from src.services.push_dispatcher import PushDispatcher
 from src.processors.filters import TenderFilter
 from src.models.tender import TenderInfo, IndustryType, SourceType
 from src.models.database import async_session_maker, TenderTable
+from src.utils.url_normalizer import make_url_signature
+from src.utils.title_similarity import make_title_signature
 
 logger = logging.getLogger(__name__)
 
@@ -190,6 +192,8 @@ class CollectionOrchestrator:
     async def _save_tenders(self, tenders: List[TenderInfo]) -> int:
         """保存招标信息到数据库
 
+        使用 source_url_hash 进行去重检查，提高查询效率
+
         Args:
             tenders: 招标信息列表
 
@@ -199,13 +203,20 @@ class CollectionOrchestrator:
         saved = 0
         async with async_session_maker() as session:
             for tender in tenders:
-                # 检查是否已存在
+                # 生成 URL 哈希
+                url_hash = make_url_signature(tender.source_url)
+
+                # 使用哈希检查是否已存在（更高效）
                 stmt = select(TenderTable).where(
-                    TenderTable.source_url == tender.source_url
+                    TenderTable.source_url_hash == url_hash
                 )
                 result = await session.execute(stmt)
                 if result.scalar_one_or_none():
+                    logger.debug(f"URL已存在: {tender.source_url}")
                     continue
+
+                # 生成标题哈希
+                title_hash = make_title_signature(tender.title)
 
                 # 创建新记录
                 db_tender = TenderTable(
@@ -214,6 +225,8 @@ class CollectionOrchestrator:
                     industry=tender.industry.value,
                     source_type=tender.source_type.value,
                     source_url=tender.source_url,
+                    source_url_hash=url_hash,
+                    title_hash=title_hash,
                     publish_date=tender.publish_date,
                     deadline=tender.deadline,
                     description=tender.description,
@@ -224,6 +237,7 @@ class CollectionOrchestrator:
 
             await session.commit()
 
+        logger.info(f"保存了 {saved} 条新招标信息")
         return saved
 
     def _convert_to_tenders(self, results: List[Dict]) -> List[TenderInfo]:
